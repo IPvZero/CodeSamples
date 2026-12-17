@@ -1,10 +1,8 @@
 from collections import defaultdict
-from email.policy import default
 import ipaddress
 from netmiko import ConnectHandler
 import xmltodict
 from rich import print as rprint
-from pprint import pprint
 from inv import DEVICES
 
 
@@ -55,9 +53,6 @@ def parse_junos(hostname: str, interfaces_xml: str) -> None:
                 ip = ipaddress.IPv4Address(ip_addy.split("/")[0])
                 my_list.append({hostname: str(ip)})
         except (KeyError, TypeError):
-            pass
-
-        except KeyError:
             pass
 
 
