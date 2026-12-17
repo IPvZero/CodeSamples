@@ -1,9 +1,10 @@
+import os
 import requests
 from rich import print as rprint
 
-URL = "https://192.168.4.63/api/dcim/devices/"
+URL = os.environ["NAUTOBOT_URL"].rstrip("/") + "/api/dcim/devices/"
 
-headers = {"Authorization": "Token 6055fa3a1c732f44d470df6bbbbb54fffae51197"}
+headers = {"Authorization": "Token " + os.environ["NAUTOBOT_TOKEN"]}
 
 payload = {
     "name": "R3",
@@ -14,5 +15,5 @@ payload = {
     "platform": "d42a351b-b05e-4ebb-a3d8-ef0909cee269",
 }
 
-response = requests.post(URL, headers=headers, verify=False, json=payload)
+response = requests.post(URL, headers=headers, json=payload)
 rprint(response)

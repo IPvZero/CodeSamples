@@ -1,10 +1,11 @@
+import os
 import requests
 from rich import print as rprint
 
-URL = "https://192.168.4.63/api/dcim/devices/"
+URL = os.environ["NAUTOBOT_URL"].rstrip("/") + "/api/dcim/devices/"
 
-headers = {"Authorization": "Token 6055fa3a1c732f44d470df6bbbbb54fffae51197"}
+headers = {"Authorization": "Token " + os.environ["NAUTOBOT_TOKEN"]}
 
-response = requests.get(URL, headers=headers, verify=False)
+response = requests.get(URL, headers=headers)
 rprint(response)
 rprint(response.json())

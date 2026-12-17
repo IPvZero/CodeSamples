@@ -1,9 +1,10 @@
+import os
 import json
 import httpx
 from rich import print as rprint
 
 headers = {
-    "Authorization": "Bearer 0470438c7d610c609bb45121cdcdbf152eed82f073228fcbef45809942d46068",
+    "Authorization": "Bearer " + os.environ["GOREST_TOKEN"],
 }
 my_url = "https://gorest.co.in/public/v1/users"
 

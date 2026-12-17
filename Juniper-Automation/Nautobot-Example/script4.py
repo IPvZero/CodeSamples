@@ -1,3 +1,4 @@
+import os
 import requests
 
 query = """
@@ -9,14 +10,14 @@ query {
 """
 payload = {"query": query}
 
-url = "https://192.168.4.63/api/graphql/"
+url = os.environ["NAUTOBOT_URL"].rstrip("/") + "/api/graphql/"
 
 headers = {
-    "Authorization": "Token 6055fa3a1c732f44d470df6bbbbb54fffae51197",
+    "Authorization": "Token " + os.environ["NAUTOBOT_TOKEN"],
     "Content-Type": "application/json",
 }
 
-response = requests.post(url, headers=headers, json=payload, verify=False)
+response = requests.post(url, headers=headers, json=payload)
 
 print(response.status_code)
 print(response.json())

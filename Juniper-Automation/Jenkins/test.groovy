@@ -20,10 +20,10 @@ pipeline {
     }
     post {
         success {
-            slackSend(channel: "#automation", token: "bIciXaK9JByxOFC0FEEfPsfn", color: "good", message: "The test pipeline execution was successful. :white_check_mark:")
+            slackSend(channel: "#automation", tokenCredentialId: "slack-token", color: "good", message: "The test pipeline execution was successful. :white_check_mark:")
         }
         failure {
-            slackSend(channel: "#automation", token: "bIciXaK9JByxOFC0FEEfPsfn", color: "danger", message: "The test pipeline execution failed. :x:")
+            slackSend(channel: "#automation", tokenCredentialId: "slack-token", color: "danger", message: "The test pipeline execution failed. :x:")
         }
     }
 }

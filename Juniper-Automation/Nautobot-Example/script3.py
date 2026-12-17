@@ -1,3 +1,4 @@
+import os
 import requests
 from rich import print as rprint
 
@@ -17,13 +18,13 @@ query {
 """
 payload = {"query": query}
 
-URL = "https://192.168.4.63/api/graphql/"
+URL = os.environ["NAUTOBOT_URL"].rstrip("/") + "/api/graphql/"
 headers = {
-    "Authorization": "Token 6055fa3a1c732f44d470df6bbbbb54fffae51197",
+    "Authorization": "Token " + os.environ["NAUTOBOT_TOKEN"],
     "Content-Type": "application/json",
 }
 
-response = requests.post(URL, headers=headers, json=payload, verify=False)
+response = requests.post(URL, headers=headers, json=payload)
 rprint(response.status_code)
 dict_response = response.json()
 devices = dict_response["data"]["devices"]
