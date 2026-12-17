@@ -1,55 +1,99 @@
-import os
+"""Compare lab snapshots. Run replacer.py separately after reviewing drift."""
+
+import json
+from pathlib import Path
 import subprocess
-from nornir import InitNornir
-from nornir_utils.plugins.functions import print_result
-from nornir_utils.plugins.tasks.data import load_yaml
-from nornir_jinja2.plugins.tasks import template_file
-from nornir_napalm.plugins.tasks import napalm_configure
+import tempfile
 
-nr = InitNornir(config_file="config.yaml")
-CLEAR = "clear"
-CLEAN = "rm -r configs-diff current-config"
+import yaml
 
 
-def load_vars(task):
-    data = task.run(task=load_yaml, file=f"./host_vars/{task.host}.yaml")
-    task.host["facts"] = data.result
+def snapshots(folder, devices):
+    files = {}
+    if not devices:
+        raise ValueError("No expected devices")
+    for device in devices:
+        for feature in ("config", "ospf"):
+            matches = [
+                p
+                for p in folder.glob(f"{feature}_*")
+                if f"_{device}_" in p.name and p.suffix in {".txt", ".json"}
+            ]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one {feature} snapshot for {device}")
+            path = matches[0]
+            value = json.loads(path.read_text())
+            if not isinstance(value, dict) or not value:
+                raise ValueError(f"Empty or invalid snapshot: {path.name}")
+            files[path.name] = value
+    return files
 
 
-def replace_config(task):
-    template_results = task.run(
-        task=template_file, template=f"{task.host}.j2", path="./templates"
+def check(root, devices):
+    baseline = root / "golden-config"
+    expected = snapshots(baseline, devices)
+    run = Path(tempfile.mkdtemp(prefix="review-", dir=root))
+    current = run / "current-config"
+    print("Review directory:", run)
+    subprocess.run(
+        [
+            "pyats",
+            "learn",
+            "ospf",
+            "config",
+            "--testbed-file",
+            str(root / "testbed.yaml"),
+            "--output",
+            str(current),
+        ],
+        check=True,
     )
-    task.host["base_config"] = template_results.result
-    configuration = task.host["base_config"]
-    task.run(task=napalm_configure, configuration=configuration, replace=True)
-
-
-CURRENT = "pyats learn ospf config --testbed-file testbed.yaml --output current-config"
-os.system(CURRENT)
-command = subprocess.run(
-    ["pyats", "diff", "golden-config", "current-config", "--output", "configs-diff"],
-    stdout=subprocess.PIPE,
-)
-STRING_COMMAND = str(command)
-if "Diff can be found" in STRING_COMMAND:
-    os.system(CLEAR)
-    print("ALERT: POTENTIAL PROBLEM DETECTED")
-    answer = input(
-        "Would you like to reverse the current configs back to their golden state? <y/n>: "
+    actual = snapshots(current, devices)
+    if actual.keys() != expected.keys():
+        raise ValueError("Snapshot names changed")
+    if actual == expected:
+        return 0
+    subprocess.run(
+        [
+            "pyats",
+            "diff",
+            str(baseline),
+            str(current),
+            "--output",
+            str(run / "configs-diff"),
+        ],
+        check=True,
     )
-    if answer == "y":
+    return 2
 
-        def main():
-            os.system(CLEAN)
-            os.system(CLEAR)
-            nr.run(task=load_vars)
-            replace_results = nr.run(task=replace_config)
-            print_result(replace_results)
 
-        if __name__ == "__main__":
-            main()
-else:
-    os.system(CLEAN)
-    os.system(CLEAR)
-    print("No problems detected")
+def main():
+    root = Path(__file__).resolve().parent
+    try:
+        devices = yaml.safe_load((root / "testbed.yaml").read_text())["devices"]
+        hosts = yaml.safe_load((root / "hosts.yaml").read_text())
+        if not isinstance(devices, dict) or set(devices) != set(hosts):
+            raise ValueError("Inventory and testbed must agree")
+        status = check(root, devices)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.CalledProcessError,
+        yaml.YAMLError,
+    ) as error:
+        print(
+            f"Unknown state ({type(error).__name__}). Check the baseline and collection output."
+        )
+        return 1
+    print(
+        "Snapshots match."
+        if status == 0
+        else "Snapshot differences detected. Review the artefacts before remediation."
+    )
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
